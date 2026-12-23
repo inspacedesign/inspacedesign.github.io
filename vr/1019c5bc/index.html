@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>遠雄未來城一期</title>
-<meta property="og:title" content="遠雄未來城一期">
+<title>360 環景導覽</title>
+<meta property="og:title" content="360 環景導覽">
 <meta property="og:description" content="360 環景導覽">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://inspacedesign.github.io/vr/1019c5bc/thumb.jpg">
+<meta property="og:image" content="https://inspacedesign.github.io/vr/1019c5bc/thumb.jpg?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -83,9 +83,9 @@ body{background:#111}
 {
 const WALK = false;
 const ST = {
-  entry:  {name:"玄關", pos:[8.95,2.15], img:"pano_entry.jpg",  face:-90},
-  dining: {name:"餐廳", pos:[6.75,2.95], img:"pano_dining.jpg", face:-80},
-  living: {name:"客廳", pos:[2.90,2.70], img:"pano_living.jpg", face:-70}
+  entry:  {name:"玄關", pos:[8.95,2.15], img:"pano_entry.jpg?v=3",  hi:"pano_entry_8k.jpg?v=3",  face:-90},
+  dining: {name:"餐廳", pos:[6.75,2.95], img:"pano_dining.jpg?v=3", hi:"pano_dining_8k.jpg?v=3", face:-80},
+  living: {name:"客廳", pos:[2.90,2.70], img:"pano_living.jpg?v=3", hi:"pano_living_8k.jpg?v=3", face:-70}
 };
 const SEG = [
   {from:"entry",  to:"dining", label:"往餐廳"},
@@ -98,7 +98,7 @@ let BASE_FOV = 60, zoomed = false;
 const stage = document.getElementById('stage');
 function fail(m){ const L = document.getElementById('load'); if (!L) return; document.getElementById('lp').textContent = m; document.getElementById('ls').textContent = ''; L.style.opacity = 1; }
 const OFFLINE = Object.values(ST).every(s => s.img.startsWith('data:'));
-if (location.protocol === 'file:' && !OFFLINE) { fail('這是網頁版的原始檔，在資料夾點兩下打不開。請改開上一層「360環景試做」資料夾裡的「環景導覽_點兩下開啟.html」，或用網頁連結。'); throw new Error('file://'); }
+if (location.protocol === 'file:' && !OFFLINE) { fail('這是網頁版的原始檔，在資料夾點兩下打不開。請改開同一個資料夾裡的「360環景導覽_點兩下開啟.html」，或用網頁連結。'); throw new Error('file://'); }
 if (typeof THREE === 'undefined') { fail('3D 顯示程式沒載到（要有網路），請連上網路後重新整理一次。'); throw new Error('three.js 沒載到'); }
 let renderer;
 try { renderer = new THREE.WebGLRenderer({antialias:true}); }
@@ -106,6 +106,23 @@ catch (err) { fail('這個瀏覽器開不了 3D 畫面，請改用手機的 Safa
 renderer.outputEncoding = THREE.sRGBEncoding; // 照渲染圖原本的顏色（少這行畫面會偏暗偏橘）
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 stage.prepend(renderer.domElement);
+const MAXTEX = renderer.capabilities.maxTextureSize || 0; // 顯示卡一張圖最大幾點寬
+const HI_OK = !OFFLINE && MAXTEX >= 8192 && !(navigator.deviceMemory && navigator.deviceMemory < 4) && !/[?&]sd\b/.test(location.search);
+const T0 = performance.now();
+window.__pano = {maxTex: MAXTEX, hiOk: HI_OK, hi: {}, sec: {}};
+const hiTex = {}; // 清楚版只留目前這一站
+function upgrade(id){ // 先看 4096，背景下載這一站的 8K，好了直接換上去
+  if (!HI_OK || !ST[id].hi) return;
+  if (!hiTex[id]) { const p = fetch(ST[id].hi).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(b); }))
+      .then(im => (im.decode ? im.decode().catch(() => {}) : 0).then(() => im))
+      .then(im => { const t = new THREE.Texture(im); t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
+    hiTex[id] = p; p.catch(() => { if (hiTex[id] === p) delete hiTex[id]; window.__pano.err = id; }); }
+  hiTex[id].then(t => applyHi(id, t)).catch(() => {});
+}
+function applyHi(id, t){ if (cur !== id) return; if (busy) { setTimeout(() => applyHi(id, t), 300); return; }
+  if (mat.map === t) return; mat.map = t; mat.needsUpdate = true;
+  window.__pano.hi[id] = true; window.__pano.sec[id] = window.__pano.sec[id] || ((performance.now() - T0) / 1000).toFixed(1); }
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
 const geo = new THREE.SphereGeometry(50, 64, 40); geo.scale(-1, 1, 1);
@@ -207,6 +224,8 @@ function getTex(id, onProg){
 }
 function show(id, h){
   return getTex(id).then(t => { mat.map = t; mat.needsUpdate = true; cur = id;
+    Object.keys(hiTex).forEach(k => { if (k !== id) { const p = hiTex[k]; delete hiTex[k]; p.then(t2 => t2.dispose()).catch(() => {}); } });
+    upgrade(id);
     if (h !== undefined) yaw = h;
     document.getElementById('title').textContent = ST[id].name; buildHots();
     const keep = new Set([id, ...SEG.filter(s => s.from === id).map(s => s.to)]);
@@ -268,7 +287,7 @@ const slow = setTimeout(() => { ls.textContent = '網路比較慢，還在下載
 Promise.all((WALK ? SEG.filter(s => s.file) : []).map(s => fetch(s.file + '.json').then(r => r.ok ? r.json() : null).then(j => { if (j) meta[s.file] = j; }).catch(() => {})))
   .then(() => getTex('entry', prog))
   .then(() => show('entry', stage.clientWidth < stage.clientHeight ? arriveFace('entry') : ST.entry.face)) // 手機直拿畫面窄：一進來就面向箭頭
-  .then(() => { clearTimeout(slow); resize(); const L = document.getElementById('load'); L.style.opacity = 0; setTimeout(() => L.remove(), 450); loop();
+  .then(() => { window.__pano.first = ((performance.now() - T0) / 1000).toFixed(1); clearTimeout(slow); resize(); const L = document.getElementById('load'); L.style.opacity = 0; setTimeout(() => L.remove(), 450); loop();
     if (WALK) SEG.filter(s => s.file).forEach(s => vid(s.file)); })
   .catch(err => { clearTimeout(slow); fail('環景沒有載入成功（' + ((err && err.message) || err) + '）。請重新整理一次；還是不行就截圖給我。'); });
 }
