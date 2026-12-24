@@ -89,12 +89,12 @@ const ST = {
 const SEG = [
   {from:"living", to:"study",  label:"往書房", via:[4.10,3.08], door:[4.85,3.10]},
   {from:"living", to:"master", label:"往主臥", via:[4.10,2.66], door:[7.30,3.10]},
-  {from:"living", to:"entry",  label:"往玄關・餐廳", look:60},
+  {from:"living", to:"entry",  label:"往玄關・餐廳", look:125},
   {from:"entry",  to:"living", label:"往客廳"},
-  {from:"study",  to:"living", label:"往客廳", via:[4.55,2.55], door:[3.90,2.80]},
+  {from:"study",  to:"living", label:"往客廳", via:[4.55,2.55], door:[3.90,2.80], look:-20},
   {from:"study",  to:"master", label:"往主臥", via:[5.15,2.55], door:[7.30,3.10]},
   {from:"master", to:"study",  label:"往書房", via:[7.30,3.32], door:[4.85,3.10]},
-  {from:"master", to:"living", label:"往客廳", via:[7.30,2.92], door:[3.90,2.80]}
+  {from:"master", to:"living", label:"往客廳", via:[7.30,2.92], door:[3.90,2.80], look:-20}
 ];
 const HFOV = 80;
 let BASE_FOV = 60, zoomed = false;
