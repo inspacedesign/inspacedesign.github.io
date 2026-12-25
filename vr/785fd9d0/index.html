@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>360 環景導覽</title>
+<meta property="og:title" content="360 環景導覽">
+<meta property="og:description" content="360 環景導覽">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://inspacedesign.github.io/vr/785fd9d0/thumb.jpg?v=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3EFE8,#1C1A17);--ink:light-dark(#2B2926,#EEE8DF);--soft:light-dark(#6E655A,#B5AB9E);--oak:#A8865F;--card:light-dark(#FFFFFF,#262320);--line:light-dark(#E2DACE,#3A352F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.stage{position:relative;height:100svh;min-height:420px;background:#111;overflow:hidden;touch-action:none;user-select:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+video.walk{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease;pointer-events:none;background:transparent}
+video.walk.on{opacity:1}
+.hud{position:absolute;left:16px;top:16px;right:16px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.where{background:rgba(255,255,255,.9);color:#2B2926;border-radius:12px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.18);pointer-events:auto}
+.where b{display:block;font-size:20px;line-height:1.2}
+.where span{font-size:13px;color:#6E655A}
+.btn{pointer-events:auto;border:0;border-radius:999px;background:rgba(255,255,255,.9);color:#2B2926;font:500 15px "Noto Sans TC",sans-serif;padding:0 16px;min-height:44px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.btn:focus-visible,.hot:focus-visible{outline:3px solid var(--oak);outline-offset:2px}
+.hot{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:44px;min-height:44px}
+.hot i{display:block;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 0 0 6px rgba(255,255,255,.28),0 8px 18px rgba(0,0,0,.3);position:relative}
+.hot i::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;border-left:6px solid var(--oak);border-top:6px solid var(--oak);transform:translate(-50%,-30%) rotate(45deg)}
+.hot em{font-style:normal;font:500 14px "Noto Sans TC",sans-serif;color:#fff;background:rgba(43,41,38,.78);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.hot.back i{background:rgba(255,255,255,.6);width:48px;height:48px}
+.zoom{position:absolute;right:16px;bottom:18px;display:flex;flex-direction:column;gap:8px}
+.zoom .btn{width:44px;padding:0;font-size:22px;line-height:44px;text-align:center}
+.tip{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);color:#fff;background:rgba(43,41,38,.7);padding:6px 14px;border-radius:999px;font-size:13px;white-space:nowrap;pointer-events:none;transition:opacity .5s}
+.fade{position:absolute;inset:0;background:#F3EFE8;opacity:0;pointer-events:none;transition:opacity .45s ease}
+.fade.on{opacity:1}
+.load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#EEE8DF;font-size:15px;background:#1C1A17;transition:opacity .4s}
+.load small{display:block;margin-top:8px;font-size:13px;opacity:.75}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;margin:0 0 12px}
+p{margin:0 0 12px;max-width:68ch}
+.muted{color:var(--soft);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card video,.card img{width:100%;display:block;border-radius:8px;background:#000}
+ul{margin:0;padding-left:1.2em}li{margin:4px 0}
+dialog{border:0;border-radius:14px;padding:12px;max-width:min(92vw,900px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog img{width:100%;display:block;border-radius:8px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.hot i{width:56px;height:56px}.where b{font-size:18px}}
+@media(prefers-reduced-motion:reduce){video.walk,.load,.tip{transition:none}}
+/* 業主版：只顯示畫面 */
+.stage{height:100svh;min-height:320px}
+.tip,#mapBtn,.band{display:none!important}
+.turn{position:absolute;left:50%;bottom:18px;transform:translateX(-50%)}
+.turn[hidden]{display:none}
+body{background:#111}
+</style>
+</head>
+<body>
+<section class="stage" id="stage" aria-label="360 環景導覽">
+  <div class="fade" id="fade"></div>
+  <div class="load" id="load"><div><span id="lp">環景載入中…</span><small id="ls"></small></div></div>
+  <div class="hud">
+    <div class="where"><b id="title">玄關</b><span id="sub">拖曳看四周｜滾輪或兩指縮放｜點箭頭走過去</span></div>
+    <button class="btn" id="mapBtn" type="button" hidden></button>
+  </div>
+  <div class="tip" id="tip">拖曳畫面看四周，點地上的白色箭頭往前走</div>
+  <button class="btn turn" id="turn" type="button" hidden>看其他房間</button>
+  <div class="zoom"><button class="btn" id="zin" type="button" aria-label="拉近看細節">＋</button><button class="btn" id="zout" type="button" aria-label="拉遠看大範圍">－</button></div>
+</section>
+
+<section class="band" id="walkBand" hidden><div class="grid"><div class="card"></div><div class="card"></div></div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const WALK = false;
+const ST = {
+  entry:   {name:"玄關", pos:[8.95,8.85], img:"pano_entry.jpg?v=1",   hi:"pano_entry_8k.jpg?v=1",   face:-100},
+  dining:  {name:"餐廳", pos:[7.15,8.20], img:"pano_dining.jpg?v=1",  hi:"pano_dining_8k.jpg?v=1",  face:-84},
+  living:  {name:"客廳", pos:[4.35,8.20], img:"pano_living.jpg?v=1",  hi:"pano_living_8k.jpg?v=1",  face:-70, arrive:-70},
+  study:   {name:"書房", pos:[2.75,5.10], img:"pano_study.jpg?v=1",   hi:"pano_study_8k.jpg?v=1",   face:-80, arrive:-80, wide:1.25},
+  bedroom: {name:"主臥", pos:[4.25,2.30], img:"pano_bedroom.jpg?v=1", hi:"pano_bedroom_8k.jpg?v=1", face:-70, arrive:-70, wide:1.2}
+};
+const SEG = [
+  {from:"entry",   to:"dining",  label:"往餐廳"},
+  {from:"dining",  to:"living",  label:"往客廳"},
+  {from:"dining",  to:"entry",   label:"回玄關", back:true},
+  {from:"living",  to:"dining",  label:"回餐廳", back:true},
+  {from:"living",  to:"study",   label:"往書房", via:[4.80,6.50], door:[4.31,4.54], off:10},
+  {from:"living",  to:"bedroom", label:"往主臥", via:[4.80,6.50], door:[4.80,3.21], off:-10},
+  {from:"study",   to:"bedroom", label:"往主臥", via:[4.31,4.54], door:[4.80,3.21], off:10},
+  {from:"study",   to:"living",  label:"回客廳", via:[4.31,4.54], door:[4.80,6.50], off:-10, back:true, look:-70},
+  {from:"bedroom", to:"study",   label:"往書房", via:[4.80,3.21], door:[4.31,4.54], off:-10},
+  {from:"bedroom", to:"living",  label:"回客廳", via:[4.80,3.21], door:[4.80,6.50], off:10, back:true, look:-70}
+];
+const HFOV = 80;
+let BASE_FOV = 60, zoomed = false;
+const stage = document.getElementById('stage');
+function fail(m){ const L = document.getElementById('load'); if (!L) return; document.getElementById('lp').textContent = m; document.getElementById('ls').textContent = ''; L.style.opacity = 1; }
+const OFFLINE = Object.values(ST).every(s => s.img.startsWith('data:'));
+if (location.protocol === 'file:' && !OFFLINE) { fail('這是網頁版的原始檔，在資料夾點兩下打不開。請改開同一個資料夾裡的「360環景導覽_點兩下開啟.html」，或用網頁連結。'); throw new Error('file://'); }
+if (typeof THREE === 'undefined') { fail('3D 顯示程式沒載到（要有網路），請連上網路後重新整理一次。'); throw new Error('three.js 沒載到'); }
+let renderer;
+try { renderer = new THREE.WebGLRenderer({antialias:true}); }
+catch (err) { fail('這個瀏覽器開不了 3D 畫面，請改用手機的 Safari／Chrome 或電腦開。'); throw err; }
+renderer.outputEncoding = THREE.sRGBEncoding; // 照渲染圖原本的顏色（少這行畫面會偏暗偏橘）
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.prepend(renderer.domElement);
+const MAXTEX = renderer.capabilities.maxTextureSize || 0; // 顯示卡一張圖最大幾點寬
+const HI_OK = !OFFLINE && MAXTEX >= 8192 && !(navigator.deviceMemory && navigator.deviceMemory < 4) && !/[?&]sd\b/.test(location.search);
+const T0 = performance.now();
+window.__pano = {maxTex: MAXTEX, hiOk: HI_OK, hi: {}, sec: {}};
+const hiTex = {}; // 清楚版只留目前這一站
+function upgrade(id){ // 先看 4096，背景下載這一站的 8K，好了直接換上去
+  if (!HI_OK || !ST[id].hi) return;
+  if (!hiTex[id]) { const p = fetch(ST[id].hi).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(b => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(b); }))
+      .then(im => (im.decode ? im.decode().catch(() => {}) : 0).then(() => im))
+      .then(im => { const t = new THREE.Texture(im); t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
+    hiTex[id] = p; p.catch(() => { if (hiTex[id] === p) delete hiTex[id]; window.__pano.err = id; }); }
+  hiTex[id].then(t => applyHi(id, t)).catch(() => {});
+}
+function applyHi(id, t){ if (cur !== id) return; if (busy) { setTimeout(() => applyHi(id, t), 300); return; }
+  if (mat.map === t) return; mat.map = t; mat.needsUpdate = true;
+  window.__pano.hi[id] = true; window.__pano.sec[id] = window.__pano.sec[id] || ((performance.now() - T0) / 1000).toFixed(1); }
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
+const geo = new THREE.SphereGeometry(50, 64, 40); geo.scale(-1, 1, 1);
+const mat = new THREE.MeshBasicMaterial({color:0xffffff});
+scene.add(new THREE.Mesh(geo, mat));
+const mat2 = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0, depthTest:false, depthWrite:false});
+const mesh2 = new THREE.Mesh(geo, mat2); mesh2.renderOrder = 1; mesh2.visible = false; scene.add(mesh2);
+const tex = {};
+let cur = "entry", yaw = ST.entry.face, pitch = -5, busy = false;
+const meta = {};
+
+function dirOf(h, p){ // 羅盤角 → three.js 方向（環景正中央＝北、往右＝東）
+  const ph = 2*Math.PI*(0.5 + h/360), pr = p*Math.PI/180;
+  return new THREE.Vector3(Math.cos(pr)*Math.cos(ph), Math.sin(pr), Math.cos(pr)*Math.sin(ph));
+}
+function headingTo(a, b){ const dx=b[0]-a[0], dy=b[1]-a[1]; return Math.atan2(dx, dy)*180/Math.PI; }
+function segHeading(s){ return headingTo(ST[s.from].pos, s.via || ST[s.to].pos) + (s.off || 0); } // 這段路的箭頭方向
+function legHeading(s){ return headingTo(s.door || s.via || ST[s.from].pos, ST[s.to].pos); }         // 最後一段（進門後）往哪走
+function videoVfov(){ const asp = stage.clientWidth/stage.clientHeight, t = Math.tan(HFOV/2*Math.PI/180);
+  return 2*Math.atan(t/Math.max(asp, 16/9))*180/Math.PI; }
+function baseFov(){ const asp = stage.clientWidth/stage.clientHeight; return Math.min(80, 2*Math.atan(1/asp)*180/Math.PI); }
+function resize(){ const w=stage.clientWidth,h=stage.clientHeight; if (!w || !h) return; renderer.setSize(w,h,false); cam.aspect=w/h;
+  BASE_FOV = baseFov(); if (!zoomed && !busy) cam.fov = stationFov(cur); cam.updateProjectionMatrix(); }
+function stationFov(id){ return Math.min(100, BASE_FOV*((ST[id] && ST[id].wide) || 1)); } // 這站一進去的視角
+new ResizeObserver(resize).observe(stage);
+
+let hots = [];
+function buildHots(){
+  hots.forEach(h => h.el.remove()); hots = [];
+  SEG.filter(s => s.from === cur).forEach(s => {
+    const a = ST[s.from].pos, b = s.via || ST[s.to].pos, d = Math.hypot(b[0]-a[0], b[1]-a[1]);
+    const h = segHeading(s), p = Math.max(-22, -Math.atan(1.45/Math.min(d, 2.2))*180/Math.PI); // 箭頭放在一進來就看得到的高度
+    const el = document.createElement('button'); el.type='button'; el.className='hot'+(s.back?' back':'');
+    el.setAttribute('aria-label', s.label);
+    el.innerHTML = '<i></i><em></em>'; el.querySelector('em').textContent = s.label;
+    el.querySelector('i').style.transform = 'rotate(0deg)';
+    el.addEventListener('click', ev => { ev.stopPropagation(); go(s).catch(() => { const F = document.getElementById('fade'); F.classList.remove('on'); F.style.opacity = 0; F.style.transition = ''; mesh2.visible = false; mat2.opacity = 0; mat2.map = null;
+      zoomed = false; cam.fov = stationFov(cur); cam.updateProjectionMatrix();
+      Object.values(vids).forEach(v => v.classList.remove('on')); finish(); say('下一張環景沒載到，請再點一次箭頭'); }); });
+    stage.appendChild(el); hots.push({el, v:dirOf(h, p), h});
+  });
+}
+function placeHots(){
+  const w = stage.clientWidth, h = stage.clientHeight; let seen = false;
+  hots.forEach(o => {
+    const v = o.v.clone().project(cam), behind = o.v.dot(dirOf(yaw, pitch)) < 0;
+    o.el.style.display = (busy || behind || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) ? 'none' : 'flex';
+    if (!busy && !behind && Math.abs(v.x) < 0.94 && Math.abs(v.y) < 1) seen = true;
+    o.el.style.left = ((v.x+1)/2*w) + 'px'; o.el.style.top = ((1-v.y)/2*h) + 'px';
+  });
+  document.getElementById('turn').hidden = busy || turning || seen || !hots.length;
+}
+
+let turning = false;
+document.getElementById('turn').addEventListener('click', () => { if (busy || turning) return;
+  const near = hots.map(o => wrap(o.h, yaw)).sort((a, b) => Math.abs(a-yaw) - Math.abs(b-yaw)), a = near[0], pair = hots.map(o => wrap(o.h, a)).filter(x => Math.abs(x-a) < 45);
+  const to = pair.reduce((m, x) => m+x, 0)/pair.length, y0 = yaw, p0 = pitch; turning = true;
+  tween(1100, e => { yaw = y0+(to-y0)*e; pitch = p0+(-6-p0)*e; }).then(() => { turning = false; }); });
+const FOV_MIN = 25, FOV_MAX = 100;
+function setFov(f){ zoomed = true; cam.fov = Math.max(FOV_MIN, Math.min(FOV_MAX, f)); cam.updateProjectionMatrix(); }
+function zoomBy(k){ if (busy) return; const f0 = cam.fov, f1 = Math.max(FOV_MIN, Math.min(FOV_MAX, f0*k)); hideTip(); tween(220, e => setFov(f0+(f1-f0)*e)); }
+let drag = null, pinch = null;
+const pts = new Map(); // 正在按著的手指（或滑鼠）
+function restartDrag(){ const p = [...pts.values()][0]; drag = p ? {x:p.x, y:p.y, yaw, pitch} : null; }
+stage.addEventListener('pointerdown', e => { if (busy || e.target.closest('.hot, .btn')) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); try { stage.setPointerCapture(e.pointerId); } catch (err) {} hideTip();
+  if (pts.size >= 2) { const [a, b] = [...pts.values()]; pinch = {d:Math.hypot(a.x-b.x, a.y-b.y), fov:cam.fov}; drag = null; }
+  else restartDrag(); });
+stage.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pinch && pts.size >= 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x-b.x, a.y-b.y); if (d > 10 && pinch.d > 10) setFov(pinch.fov*pinch.d/d); return; }
+  if (!drag) return; const k = cam.fov/stage.clientHeight;
+  yaw = drag.yaw - (e.clientX-drag.x)*k; pitch = Math.max(-80, Math.min(80, drag.pitch + (e.clientY-drag.y)*k)); });
+function lift(e){ pts.delete(e.pointerId); if (pts.size < 2) pinch = null; restartDrag(); }
+stage.addEventListener('pointerup', lift);
+stage.addEventListener('pointercancel', lift);
+stage.addEventListener('wheel', e => { if (busy) return; e.preventDefault(); hideTip(); setFov(cam.fov*Math.exp(e.deltaY*(e.ctrlKey ? 0.01 : 0.0012))); }, {passive:false});
+document.getElementById('zin').addEventListener('click', () => zoomBy(1/1.3));
+document.getElementById('zout').addEventListener('click', () => zoomBy(1.3));
+function hideTip(){ document.getElementById('tip').style.opacity = 0; }
+function say(m){ const t = document.getElementById('tip'); t.textContent = m; t.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => t.style.opacity = 0, 4000); }
+
+function tween(ms, fn){ return new Promise(r => { const t0 = performance.now();
+  (function step(t){ const k = Math.min(1, (t-t0)/ms), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2, 2)/2; fn(e); k<1 ? requestAnimationFrame(step) : r(); })(t0); }); }
+function wrap(a, ref){ while (a-ref > 180) a -= 360; while (a-ref < -180) a += 360; return a; }
+
+function getTex(id, onProg){
+  if (tex[id]) return tex[id];
+  const src = ST[id].img; // 離線單檔版的圖直接寫在檔案裡（data:），不用下載
+  const p = (src.startsWith('data:') ? Promise.resolve(src) : fetch(src).then(async res => {
+    if (!res.ok) throw new Error('下載失敗 ' + res.status);
+    const total = +res.headers.get('Content-Length') || 0;
+    let blob;
+    if (onProg && res.body && res.body.getReader) {
+      const rd = res.body.getReader(), parts = []; let got = 0;
+      for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onProg(got, total); }
+      blob = new Blob(parts, {type:'image/jpeg'});
+    } else blob = await res.blob();
+    return URL.createObjectURL(blob);
+  }))
+  .then(url => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('圖片打不開')); im.src = url; }))
+  .then(img => { const t = new THREE.Texture(img);
+    t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; // 不做縮圖層，手機省記憶體
+    return t; });
+  tex[id] = p; p.catch(() => { if (tex[id] === p) delete tex[id]; });
+  return p;
+}
+function show(id, h){
+  return getTex(id).then(t => { mat.map = t; mat.needsUpdate = true; cur = id;
+    Object.keys(hiTex).forEach(k => { if (k !== id) { const p = hiTex[k]; delete hiTex[k]; p.then(t2 => t2.dispose()).catch(() => {}); } });
+    upgrade(id);
+    if (h !== undefined) yaw = h;
+    document.getElementById('title').textContent = ST[id].name; buildHots();
+    const keep = new Set([id, ...SEG.filter(s => s.from === id).map(s => s.to)]);
+    Object.keys(tex).forEach(k => { if (!keep.has(k)) { const p = tex[k]; delete tex[k]; p.then(t2 => t2.dispose()).catch(() => {}); } });
+    keep.forEach(k => getTex(k)); });
+}
+
+const vids = {};
+function vid(file){ if (!vids[file]) { const v = document.createElement('video'); v.className='walk'; v.src = file + '.mp4';
+  v.muted = true; v.playsInline = true; v.setAttribute('playsinline',''); v.preload = 'auto'; stage.insertBefore(v, stage.querySelector('.hud')); vids[file] = v; } return vids[file]; }
+function arriveFace(id){ if (ST[id].arrive !== undefined) return ST[id].arrive;
+  const nx = SEG.find(x => x.from === id && !x.back); return nx ? segHeading(nx) : ST[id].face; }
+async function hop(s){
+  if (busy) return; busy = true; hideTip(); placeHots();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, T = ms => calm ? 1 : ms;
+  const h = segHeading(s), y0 = yaw, p0 = pitch, y1 = wrap(h, yaw), f0 = cam.fov;
+  const ready = getTex(s.to);
+  await tween(T(800), e => { yaw = y0+(y1-y0)*e; pitch = p0+(-3-p0)*e; });              // 1. 慢慢轉頭
+  const t = await ready;
+  mat2.map = t; mat2.opacity = 0; mat2.needsUpdate = true; mesh2.visible = true;
+  const yLeg = wrap(legHeading(s), y1), fNear = f0*0.7;
+  await tween(T(1800), e => { cam.fov = f0+(fNear-f0)*e; cam.updateProjectionMatrix();    // 2. 往前推近
+    const k = Math.max(0, Math.min(1, (e-0.2)/0.65)); mat2.opacity = k;                   //    下一站慢慢疊上來
+    yaw = y1+(yLeg-y1)*k; });                                                            //    進門後順勢轉向房內
+  await show(s.to); mesh2.visible = false; mat2.opacity = 0; mat2.map = null;            // 換成下一站（方向不變）
+  const y2 = yaw, yA = wrap(s.look !== undefined ? s.look : arriveFace(s.to), y2), turn = Math.abs(yA-y2) <= 100, fEnd = stationFov(s.to);
+  zoomed = false;
+  await tween(T(1200), e => { cam.fov = fNear+(fEnd-fNear)*e; cam.updateProjectionMatrix(); // 3. 慢慢拉開
+    if (turn) yaw = y2+(yA-y2)*e; pitch = -3-2*e; });                                     //    小幅轉到這站最好看的方向
+  finish();
+}
+async function go(s){
+  if (!WALK || !s.file) return hop(s); // 沒有走路影片的路段（書房、主臥）直接換站
+  if (busy) return; busy = true; hideTip(); placeHots();
+  const m = meta[s.file] || {start_heading: headingTo(ST[s.from].pos, ST[s.to].pos), end_heading: headingTo(ST[s.from].pos, ST[s.to].pos)};
+  const v = vid(s.file), y0 = yaw, p0 = pitch, f0 = cam.fov, y1 = wrap(m.start_heading, yaw), vf = videoVfov();
+  getTex(s.to);
+  await tween(650, e => { yaw = y0+(y1-y0)*e; pitch = p0*(1-e); cam.fov = f0+(vf-f0)*e; cam.updateProjectionMatrix(); });
+  v.currentTime = 0;
+  try { await v.play(); } catch(err) { await show(s.to, m.end_heading); return finish(); }
+  v.classList.add('on');
+  await new Promise(r => v.onended = r);
+  await show(s.to, m.end_heading); pitch = 0;
+  v.classList.remove('on'); await new Promise(r => setTimeout(r, 380));
+  const fa = cam.fov, fb = stationFov(s.to); await tween(500, e => { cam.fov = fa+(fb-fa)*e; cam.updateProjectionMatrix(); });
+  finish();
+}
+function finish(){ busy = false; placeHots(); }
+
+function loop(){ cam.lookAt(dirOf(yaw, pitch)); renderer.render(scene, cam); placeHots(); requestAnimationFrame(loop); }
+
+document.getElementById('mapBtn').addEventListener('click', () => document.getElementById('mapDlg').showModal());
+
+if (!WALK) { const wb = document.getElementById('walkBand'); wb.querySelector('.card').remove();
+  wb.querySelector('.grid').style.gridTemplateColumns = 'minmax(0,1fr)'; wb.querySelector('.card').style.maxWidth = '760px'; }
+const lp = document.getElementById('lp'), ls = document.getElementById('ls');
+const prog = (got, total) => { lp.textContent = total ? '環景載入中… ' + Math.min(99, Math.round(got/total*100)) + '%' : '環景載入中… ' + (got/1048576).toFixed(1) + ' MB'; };
+const slow = setTimeout(() => { ls.textContent = '網路比較慢，還在下載，請再等一下'; }, 12000);
+Promise.all((WALK ? SEG.filter(s => s.file) : []).map(s => fetch(s.file + '.json').then(r => r.ok ? r.json() : null).then(j => { if (j) meta[s.file] = j; }).catch(() => {})))
+  .then(() => getTex('entry', prog))
+  .then(() => show('entry', stage.clientWidth < stage.clientHeight ? arriveFace('entry') : ST.entry.face)) // 手機直拿畫面窄：一進來就面向箭頭
+  .then(() => { window.__pano.first = ((performance.now() - T0) / 1000).toFixed(1); clearTimeout(slow); resize(); const L = document.getElementById('load'); L.style.opacity = 0; setTimeout(() => L.remove(), 450); loop();
+    if (WALK) SEG.filter(s => s.file).forEach(s => vid(s.file)); })
+  .catch(err => { clearTimeout(slow); fail('環景沒有載入成功（' + ((err && err.message) || err) + '）。請重新整理一次；還是不行就截圖給我。'); });
+}
+</script>
+</body>
+</html>
